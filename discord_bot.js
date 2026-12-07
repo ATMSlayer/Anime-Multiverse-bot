@@ -3,8 +3,17 @@ require("dotenv").config();
 const fs = require("node:fs");
 const path = require("node:path");
 const { Client, GatewayIntentBits, Partials } = require("discord.js");
+const { createApiServer } = require("./api_server");
 
-const unitsPath = path.join(__dirname, "units_for_discord.json");
+const defaultUnitsPath = path.join(__dirname, "units_for_discord.json");
+const unitsPath = process.env.UNITS_FILE
+  ? path.resolve(process.env.UNITS_FILE)
+  : defaultUnitsPath;
+
+if (!fs.existsSync(unitsPath)) {
+  fs.mkdirSync(path.dirname(unitsPath), { recursive: true });
+  fs.copyFileSync(defaultUnitsPath, unitsPath);
+}
 
 function loadUnits() {
   try {
@@ -62,8 +71,26 @@ const client = new Client({
   partials: [Partials.Channel],
 });
 
-client.once("ready", (readyClient) => {
-  console.log(`Logged in as ${readyClient.user.tag}`);
+client.once("clientReady", async () => {
+  console.log(`Logged in as ${client.user.tag}`);
+
+  if (!process.env.DISCORD_CHANNEL_ID) {
+    console.error("ERROR: DISCORD_CHANNEL_ID is not set; startup test message not sent.");
+    return;
+  }
+
+  try {
+    const channel = await client.channels.fetch(process.env.DISCORD_CHANNEL_ID);
+    if (!channel || !channel.isTextBased() || !("send" in channel)) {
+      console.error("ERROR: Banner channel not found or is not a text channel!");
+      return;
+    }
+
+    await channel.send("🧪 ATM BOT connection test successful!");
+    console.log("Test message sent successfully!");
+  } catch (error) {
+    console.error("Failed to send startup connection test message:", error);
+  }
 });
 
 client.on("messageCreate", (message) => {
@@ -150,5 +177,18 @@ if (!process.env.DISCORD_TOKEN) {
   console.error("DISCORD_TOKEN is required. Copy .env.example to .env and add it.");
   process.exit(1);
 }
+
+if (!process.env.ROBLOX_API_KEY) {
+  console.warn("ROBLOX_API_KEY is not set; Roblox banner updates will be rejected.");
+}
+
+const port = Number(process.env.PORT || 3000);
+const apiServer = createApiServer({
+  dataPath: unitsPath,
+  apiKey: process.env.ROBLOX_API_KEY,
+});
+apiServer.listen(port, "0.0.0.0", () => {
+  console.log(`Roblox banner API listening on port ${port}`);
+});
 
 client.login(process.env.DISCORD_TOKEN);
