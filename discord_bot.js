@@ -170,7 +170,7 @@ client.on("messageCreate", (message) => {
   if (command?.toLowerCase() === "units") {
     const data = loadUnits();
     const units = unitList(data);
-    const query = args.join(" ").toLower();
+    const query = args.join(" ").toLowerCase();
 
     if (query) {
       const unit = findUnit(data, query);
