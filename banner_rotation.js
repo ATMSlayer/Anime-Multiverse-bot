@@ -44,4 +44,9 @@ function bannerMessage(now) {
   return `**Rate-up banner right now**\nSSR+: **${current.ssrPlus}**\nSSR: **${current.ssr}**\nNext banner <t:${current.endsAt}:R>`;
 }
 
-module.exports = { banner, upcoming, bannerMessage };
+function millisecondsUntilNextBanner(now = Date.now()) {
+  const periodMs = PERIOD * 1000;
+  return periodMs - (now % periodMs);
+}
+
+module.exports = { banner, upcoming, bannerMessage, millisecondsUntilNextBanner };

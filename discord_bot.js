@@ -4,7 +4,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { Client, GatewayIntentBits, Partials } = require("discord.js");
 const { createApiServer } = require("./api_server");
-const { upcoming, bannerMessage } = require("./banner_rotation");
+const {
+  upcoming,
+  bannerMessage,
+  millisecondsUntilNextBanner,
+} = require("./banner_rotation");
 
 const defaultUnitsPath = path.join(__dirname, "units_for_discord.json");
 const unitsPath = process.env.UNITS_FILE
@@ -65,6 +69,23 @@ const client = new Client({
   partials: [Partials.Channel],
 });
 
+function scheduleBannerNotifications(channel) {
+  const sendAtNextBoundary = () => {
+    setTimeout(async () => {
+      try {
+        await channel.send(bannerMessage());
+        console.log("Automatic banner notification sent.");
+      } catch (error) {
+        console.error("Failed to send automatic banner notification:", error);
+      }
+
+      sendAtNextBoundary();
+    }, millisecondsUntilNextBanner());
+  };
+
+  sendAtNextBoundary();
+}
+
 client.once("clientReady", async () => {
   console.log(`Logged in as ${client.user.tag}`);
 
@@ -82,6 +103,7 @@ client.once("clientReady", async () => {
 
     await channel.send("🧪 ATM BOT connection test successful!");
     console.log("Test message sent successfully!");
+    scheduleBannerNotifications(channel);
   } catch (error) {
     console.error("Failed to send startup connection test message:", error);
   }
