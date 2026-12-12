@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { Client, GatewayIntentBits, Partials } = require("discord.js");
 const { createApiServer } = require("./api_server");
+const { upcoming, bannerMessage } = require("./banner_rotation");
 
 const defaultUnitsPath = path.join(__dirname, "units_for_discord.json");
 const unitsPath = process.env.UNITS_FILE
@@ -59,13 +60,6 @@ function formatUnit(unit) {
   return `**${unit.name}**${unit.title ? ` - ${unit.title}` : ""}${details ? `\n${details}` : ""}`;
 }
 
-function formatTimer(seconds) {
-  const total = Math.max(0, Math.floor(Number(seconds) || 0));
-  const minutes = Math.floor(total / 60);
-  const remainingSeconds = total % 60;
-  return `${minutes}m ${remainingSeconds}s`;
-}
-
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   partials: [Partials.Channel],
@@ -105,11 +99,10 @@ client.on("messageCreate", (message) => {
     .split(/\s+/);
 
   if (command?.toLowerCase() === "banner") {
-    const data = loadUnits();
     const query = args.join(" ").toLowerCase();
-    const banner = data.banner;
 
     if (query === "event") {
+      const data = loadUnits();
       if (!data.eventBanner) {
         return message.reply("There is no active event banner.");
       }
@@ -139,20 +132,17 @@ client.on("messageCreate", (message) => {
       return message.reply(lines.join("\n"));
     }
 
-    if (!banner) {
-      return message.reply("There is no active standard banner configured.");
+    if (query === "next") {
+      const lines = ["**Upcoming rate-up banners**"];
+      for (const next of upcoming()) {
+        lines.push(
+          `SSR+: **${next.ssrPlus}** | SSR: **${next.ssr}** - <t:${next.endsAt}:R>`,
+        );
+      }
+      return message.reply(lines.join("\n"));
     }
 
-    const ssr = findUnit(data, banner.ssr);
-    const sp = findUnit(data, banner.sp);
-    const lines = ["**30-Minute Standard Banner**"];
-
-    if (ssr) lines.push(`**SSR:** ${formatUnit(ssr)}`);
-    if (sp) lines.push(`**Featured SSR+:** ${formatUnit(sp)}`);
-    lines.push(`**Time remaining:** ${formatTimer(banner.endsIn)}`);
-
-    if (banner.event) lines.push(`**Event:** ${banner.event}`);
-    return message.reply(lines.join("\n"));
+    return message.reply(bannerMessage());
   }
 
   if (command?.toLowerCase() === "units") {
